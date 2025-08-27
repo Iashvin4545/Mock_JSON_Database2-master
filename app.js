@@ -5,6 +5,18 @@ const mongoose = require('mongoose');
 const PORT = process.env.PORT;
 const uri = process.env.MONGO_URI;
 const ejs = require('ejs');
+const {readData,writeData} = require('./utils/file.js')
+const userRoutes = require('./routes/users.js');
+const YAML = require('yamljs');
+const swaggerUi = require('swagger-ui-express');
+const swaggerDocument = YAML.load('./swagger.yaml');
+const rateLimit = require('express-rate-limit');
+
+const fixedRateLimiter = rateLimit({
+  windowms: 15*60*1000,//15minutes
+  max: 10,
+  message: "Too many requests, please try againlater."
+});
 
 //setup the view engine
 app.set('view engine', 'ejs');
@@ -13,6 +25,9 @@ app.set('views', './views');
 app.use(express.urlencoded({ extended: true}));
 app.use(express.json());
 app.use(express.static('public'));
+app.use(fixedRateLimiter);
+app.use(userRoutes);
+app.use('/api-docs',swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 //route handler for home page
 app.get('/home', (req, res) => {
@@ -22,12 +37,13 @@ app.get('/home', (req, res) => {
 //api endpoint for exposing the resource
 app.get('/api/v1/users', async (req, res) =>{
    try{
+    const data = await readData();
+    res.status(200).send(data);
 
    }catch(error){
     res.status(500).send(`Internal Server Error: ${error.message}`)
    }
 });
-
 
 mongoose.connect(uri).then(
     async() =>{
